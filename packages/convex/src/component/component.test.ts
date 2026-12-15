@@ -279,6 +279,61 @@ describe("sandbox lifecycle actions", () => {
     expect(sandbox?.state).toBe("destroyed");
   });
 
+  test("refresh accepts null fields, as the API returns for image-built sandboxes", async () => {
+    const t = initConvexTest();
+    await t.mutation(internal.sandboxes.upsertSandbox, {
+      sandboxId: "sbx-image",
+      state: "started",
+    });
+    stubFetch([
+      {
+        method: "GET",
+        match: "/api/sandbox/sbx-image",
+        response: () =>
+          json({
+            id: "sbx-image",
+            state: "stopped",
+            snapshot: null,
+            target: "us",
+          }),
+      },
+    ]);
+
+    const result = await t.action(api.sandboxes.refresh, {
+      config,
+      sandboxId: "sbx-image",
+    });
+    expect(result).toEqual({ sandboxId: "sbx-image", state: "stopped" });
+    const sandbox = await t.query(api.sandboxes.get, {
+      sandboxId: "sbx-image",
+    });
+    expect(sandbox?.state).toBe("stopped");
+    expect(sandbox?.snapshot).toBeUndefined();
+    expect(sandbox?.target).toBe("us");
+  });
+
+  test("create accepts null fields in the API's response", async () => {
+    const t = initConvexTest();
+    stubFetch([
+      {
+        method: "POST",
+        match: "/api/sandbox",
+        response: () =>
+          json({ ...startedSandbox, snapshot: null, name: null }),
+      },
+    ]);
+
+    const result = await t.action(api.sandboxes.create, {
+      config,
+      image: "python:3.12",
+      wait: false,
+    });
+    expect(result.sandboxId).toBe("sbx-1");
+    const sandbox = await t.query(api.sandboxes.get, { sandboxId: "sbx-1" });
+    expect(sandbox?.snapshot).toBeUndefined();
+    expect(sandbox?.name).toBeUndefined();
+  });
+
   test("stop treats an already-deleted sandbox (404) as destroyed", async () => {
     const t = initConvexTest();
     await t.mutation(internal.sandboxes.upsertSandbox, {

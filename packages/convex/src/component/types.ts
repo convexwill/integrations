@@ -57,14 +57,15 @@ export type SandboxState =
   | "error"
   | "unknown";
 
+/** The API sends `null` for an unset field, e.g. `snapshot` of a sandbox built from an image. */
 export interface ApiSandbox {
   id: string;
-  name?: string;
+  name?: string | null;
   state: SandboxState;
-  target?: string;
-  snapshot?: string;
-  labels?: Record<string, string>;
-  public?: boolean;
+  target?: string | null;
+  snapshot?: string | null;
+  labels?: Record<string, string> | null;
+  public?: boolean | null;
   toolboxProxyUrl?: string;
   errorReason?: string;
   [k: string]: unknown;
