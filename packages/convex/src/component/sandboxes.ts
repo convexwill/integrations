@@ -21,33 +21,13 @@ import {
 } from "./_generated/server.js";
 import { DaytonaApiError, DaytonaClient } from "./daytona.js";
 import { sandboxFields } from "./schema.js";
-import {
-  type ApiSandbox,
-  clampLimit,
-  configValidator,
-  volumeMountValidator,
-} from "./types.js";
+import { clampLimit, configValidator, volumeMountValidator } from "./types.js";
 
 export const sandboxDoc = v.object({
   ...sandboxFields,
   _id: v.id("sandboxes"),
   _creationTime: v.number(),
 });
-
-/**
- * The descriptive fields of an API sandbox for `upsertSandbox`, with nulls
- * dropped: the table's fields are optional, and Convex validators reject `null`
- * where a value may only be missing.
- */
-function describedFields(sandbox: ApiSandbox) {
-  return {
-    name: sandbox.name ?? undefined,
-    snapshot: sandbox.snapshot ?? undefined,
-    target: sandbox.target ?? undefined,
-    public: sandbox.public ?? undefined,
-    labels: sandbox.labels ?? undefined,
-  };
-}
 
 const sandboxSummary = v.object({
   sandboxId: v.string(),
@@ -292,7 +272,11 @@ export const create = action({
     await ctx.runMutation(internal.sandboxes.upsertSandbox, {
       sandboxId: created.id,
       state: created.state,
-      ...describedFields(created),
+      name: created.name,
+      snapshot: created.snapshot ?? undefined,
+      target: created.target,
+      public: created.public,
+      labels: created.labels ?? undefined,
       userKey: args.userKey,
     });
     let state = created.state as string;
@@ -426,7 +410,13 @@ export const refresh = action({
       await ctx.runMutation(internal.sandboxes.upsertSandbox, {
         sandboxId: args.sandboxId,
         state: sandbox.state,
-        ...describedFields(sandbox),
+        name: sandbox.name,
+        // The API sends null for unset nullable fields; upsertSandbox keeps
+        // the stored value for a missing one.
+        snapshot: sandbox.snapshot ?? undefined,
+        target: sandbox.target,
+        public: sandbox.public,
+        labels: sandbox.labels ?? undefined,
       });
       return { sandboxId: args.sandboxId, state: sandbox.state };
     } catch (error) {

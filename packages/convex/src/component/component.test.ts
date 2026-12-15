@@ -279,7 +279,7 @@ describe("sandbox lifecycle actions", () => {
     expect(sandbox?.state).toBe("destroyed");
   });
 
-  test("refresh accepts null fields, as the API returns for image-built sandboxes", async () => {
+  test("refresh accepts the null snapshot and labels of an image-built sandbox", async () => {
     const t = initConvexTest();
     await t.mutation(internal.sandboxes.upsertSandbox, {
       sandboxId: "sbx-image",
@@ -294,7 +294,7 @@ describe("sandbox lifecycle actions", () => {
             id: "sbx-image",
             state: "stopped",
             snapshot: null,
-            target: "us",
+            labels: null,
           }),
       },
     ]);
@@ -309,29 +309,36 @@ describe("sandbox lifecycle actions", () => {
     });
     expect(sandbox?.state).toBe("stopped");
     expect(sandbox?.snapshot).toBeUndefined();
-    expect(sandbox?.target).toBe("us");
+    expect(sandbox?.labels).toBeUndefined();
   });
 
-  test("create accepts null fields in the API's response", async () => {
+  test("refresh keeps a stored snapshot and labels when the API sends null", async () => {
     const t = initConvexTest();
+    await t.mutation(internal.sandboxes.upsertSandbox, {
+      sandboxId: "sbx-kept",
+      state: "started",
+      snapshot: "snap-a",
+      labels: { team: "a" },
+    });
     stubFetch([
       {
-        method: "POST",
-        match: "/api/sandbox",
+        method: "GET",
+        match: "/api/sandbox/sbx-kept",
         response: () =>
-          json({ ...startedSandbox, snapshot: null, name: null }),
+          json({
+            id: "sbx-kept",
+            state: "stopped",
+            snapshot: null,
+            labels: null,
+          }),
       },
     ]);
 
-    const result = await t.action(api.sandboxes.create, {
-      config,
-      image: "python:3.12",
-      wait: false,
-    });
-    expect(result.sandboxId).toBe("sbx-1");
-    const sandbox = await t.query(api.sandboxes.get, { sandboxId: "sbx-1" });
-    expect(sandbox?.snapshot).toBeUndefined();
-    expect(sandbox?.name).toBeUndefined();
+    await t.action(api.sandboxes.refresh, { config, sandboxId: "sbx-kept" });
+    const sandbox = await t.query(api.sandboxes.get, { sandboxId: "sbx-kept" });
+    expect(sandbox?.state).toBe("stopped");
+    expect(sandbox?.snapshot).toBe("snap-a");
+    expect(sandbox?.labels).toEqual({ team: "a" });
   });
 
   test("stop treats an already-deleted sandbox (404) as destroyed", async () => {
