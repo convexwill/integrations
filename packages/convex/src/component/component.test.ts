@@ -279,6 +279,68 @@ describe("sandbox lifecycle actions", () => {
     expect(sandbox?.state).toBe("destroyed");
   });
 
+  test("refresh accepts the null snapshot and labels of an image-built sandbox", async () => {
+    const t = initConvexTest();
+    await t.mutation(internal.sandboxes.upsertSandbox, {
+      sandboxId: "sbx-image",
+      state: "started",
+    });
+    stubFetch([
+      {
+        method: "GET",
+        match: "/api/sandbox/sbx-image",
+        response: () =>
+          json({
+            id: "sbx-image",
+            state: "stopped",
+            snapshot: null,
+            labels: null,
+          }),
+      },
+    ]);
+
+    const result = await t.action(api.sandboxes.refresh, {
+      config,
+      sandboxId: "sbx-image",
+    });
+    expect(result).toEqual({ sandboxId: "sbx-image", state: "stopped" });
+    const sandbox = await t.query(api.sandboxes.get, {
+      sandboxId: "sbx-image",
+    });
+    expect(sandbox?.state).toBe("stopped");
+    expect(sandbox?.snapshot).toBeUndefined();
+    expect(sandbox?.labels).toBeUndefined();
+  });
+
+  test("refresh keeps a stored snapshot and labels when the API sends null", async () => {
+    const t = initConvexTest();
+    await t.mutation(internal.sandboxes.upsertSandbox, {
+      sandboxId: "sbx-kept",
+      state: "started",
+      snapshot: "snap-a",
+      labels: { team: "a" },
+    });
+    stubFetch([
+      {
+        method: "GET",
+        match: "/api/sandbox/sbx-kept",
+        response: () =>
+          json({
+            id: "sbx-kept",
+            state: "stopped",
+            snapshot: null,
+            labels: null,
+          }),
+      },
+    ]);
+
+    await t.action(api.sandboxes.refresh, { config, sandboxId: "sbx-kept" });
+    const sandbox = await t.query(api.sandboxes.get, { sandboxId: "sbx-kept" });
+    expect(sandbox?.state).toBe("stopped");
+    expect(sandbox?.snapshot).toBe("snap-a");
+    expect(sandbox?.labels).toEqual({ team: "a" });
+  });
+
   test("stop treats an already-deleted sandbox (404) as destroyed", async () => {
     const t = initConvexTest();
     await t.mutation(internal.sandboxes.upsertSandbox, {

@@ -62,8 +62,10 @@ export interface ApiSandbox {
   name?: string;
   state: SandboxState;
   target?: string;
-  snapshot?: string;
-  labels?: Record<string, string>;
+  /** `null` for a sandbox built from an image, when read back with GET. */
+  snapshot?: string | null;
+  /** Nullable in the API's database, like `snapshot`. */
+  labels?: Record<string, string> | null;
   public?: boolean;
   toolboxProxyUrl?: string;
   errorReason?: string;

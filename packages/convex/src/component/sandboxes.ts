@@ -273,10 +273,10 @@ export const create = action({
       sandboxId: created.id,
       state: created.state,
       name: created.name,
-      snapshot: created.snapshot,
+      snapshot: created.snapshot ?? undefined,
       target: created.target,
       public: created.public,
-      labels: created.labels,
+      labels: created.labels ?? undefined,
       userKey: args.userKey,
     });
     let state = created.state as string;
@@ -411,10 +411,12 @@ export const refresh = action({
         sandboxId: args.sandboxId,
         state: sandbox.state,
         name: sandbox.name,
-        snapshot: sandbox.snapshot,
+        // The API sends null for unset nullable fields; upsertSandbox keeps
+        // the stored value for a missing one.
+        snapshot: sandbox.snapshot ?? undefined,
         target: sandbox.target,
         public: sandbox.public,
-        labels: sandbox.labels,
+        labels: sandbox.labels ?? undefined,
       });
       return { sandboxId: args.sandboxId, state: sandbox.state };
     } catch (error) {
